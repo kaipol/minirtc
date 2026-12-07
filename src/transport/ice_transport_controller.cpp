@@ -2264,6 +2264,11 @@ int IceTransportController::OnVideoEncoded(
                channel_name, context->ssrc.value_or(0), encoded_frame.CapturedTimestamp(),
                encoded_frame.Size());
       FullIntraRequest(channel_name);
+    } else {
+      context->last_encoded_width =
+          static_cast<int>(encoded_frame.EncodedWidth());
+      context->last_encoded_height =
+          static_cast<int>(encoded_frame.EncodedHeight());
     }
     return result;
   };
@@ -3452,6 +3457,10 @@ void IceTransportController::PopulateVideoCodecStats(
   int encode_queue_p95_ms = -1;
   int encode_queue_drop_percent = -1;
   int pacer_rejection_percent = -1;
+  int encode_width = 0;
+  int encode_height = 0;
+  bool resolution_network_blocked = false;
+  bool resolution_frozen = false;
   {
     std::shared_lock lock(stream_senders_mutex_);
     std::optional<int64_t> latest_capture;
@@ -3462,6 +3471,15 @@ void IceTransportController::PopulateVideoCodecStats(
         latest_capture = context->last_capture_time;
         latest_encoder = context->codec;
         latest_stream = stream;
+        encode_width = context->last_encoded_width;
+        encode_height = context->last_encoded_height;
+        resolution_network_blocked =
+            context->last_encoded_width > 0 &&
+            context->last_encoded_height > 0 &&
+            context->resolution_upgrade_network_blocked;
+        resolution_frozen = context->last_encoded_width > 0 &&
+                            context->last_encoded_height > 0 &&
+                            context->freeze_resolution;
         if (context->encoded_frame_rate_ready &&
             context->encode_queue_delay_window_ready &&
             context->frame_admission_metrics_ready) {
@@ -3507,6 +3525,15 @@ void IceTransportController::PopulateVideoCodecStats(
   stats.video_encode_queue_p95_ms = encode_queue_p95_ms;
   stats.video_encode_queue_drop_percent = encode_queue_drop_percent;
   stats.video_pacer_rejection_percent = pacer_rejection_percent;
+  if (encode_width > 0 && encode_height > 0) {
+    std::snprintf(stats.video_encode_stream,
+                  sizeof(stats.video_encode_stream), "%s",
+                  latest_stream.c_str());
+  }
+  stats.video_encode_width = encode_width;
+  stats.video_encode_height = encode_height;
+  stats.video_resolution_network_blocked = resolution_network_blocked;
+  stats.video_resolution_frozen = resolution_frozen;
 }
 
 // Each media queue serializes creation for its direction. Negotiated displays

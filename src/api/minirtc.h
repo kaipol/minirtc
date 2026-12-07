@@ -434,6 +434,14 @@ typedef struct MiniRtcNetTrafficStats {
   int32_t video_encode_queue_p95_ms = -1;
   int32_t video_encode_queue_drop_percent = -1;
   int32_t video_pacer_rejection_percent = -1;
+  /// Most recently captured local video stream with an accepted encoded frame.
+  /// Empty/zero until a frame from that stream is accepted by the packetizer.
+  char video_encode_stream[128] = {};
+  int32_t video_encode_width = 0;
+  int32_t video_encode_height = 0;
+  /// Screen-resolution policy state for the latest captured stream.
+  bool video_resolution_network_blocked = false;
+  bool video_resolution_frozen = false;
 } MiniRtcNetTrafficStats;
 
 // -----------------------------------------------------------------------------
